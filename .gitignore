@@ -1,0 +1,12 @@
+# Build directories (cmake-tools uses out/)
+out/
+build/
+
+# Symlink created by cmake-tools for clangd
+compile_commands.json
+
+# clangd's index
+.cache/
+
+# Images the app renders
+renders/
