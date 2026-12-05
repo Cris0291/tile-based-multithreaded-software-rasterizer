@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <memory>
+#include <tuple>
 
 template <typename pixel> struct AlignedDeelter {
   void operator()(pixel *ptr) { free(ptr); }
@@ -15,9 +16,10 @@ private:
 
 public:
   Surface(std::size_t _height, std::size_t _width);
-  ~Surface();
   Surface(const Surface &other) = delete;
   Surface(Surface &&other) noexcept;
   Surface &operator=(const Surface &other) = delete;
   Surface &operator=(Surface &&other) noexcept;
+  std::tuple<std::size_t, std::size_t, std::size_t> dimensions();
+  PixelType *data();
 };
