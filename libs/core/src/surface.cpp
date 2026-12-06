@@ -1,17 +1,18 @@
 #include "rasterizer/core/surface.hpp"
+#include <cassert>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include <stdexcept>
 
-template <CacheLIneSize PixelType>
+template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
     : height(_height), width(_width) {
   if (height == 0 || width == 0) {
     height = 0;
     width = 0;
     width_padded = 0;
+    total_bytes = 0;
     surface = nullptr;
 
     return;
@@ -25,30 +26,32 @@ Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
     _width_padded = width + (cache_line_items - (width % cache_line_items));
   }
 
-  std::size_t total_bytes{height * _width_padded * pixeltype_bytes};
-  void *_surface{std::aligned_alloc(CACHE_LINE_SIZE, total_bytes)};
+  std::size_t _total_bytes{height * _width_padded * pixeltype_bytes};
+  void *_surface{std::aligned_alloc(CACHE_LINE_SIZE, _total_bytes)};
 
   if (_surface == nullptr)
     throw std::bad_alloc();
 
   surface.reset(static_cast<PixelType *>(_surface));
   width_padded = _width_padded;
+  total_bytes = _total_bytes;
 
-  init(total_bytes);
+  init();
 }
 
-template <CacheLIneSize PixelType>
+template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(Surface &&other) noexcept
     : height(other.height), width(other.width),
-      width_padded(other.width_padded) {
+      width_padded(other.width_padded), total_bytes(other.total_bytes) {
   other.height = 0;
   other.width = 0;
   other.width_padded = 0;
+  other.total_bytes = 0;
 
   surface = std::move(other.surface);
 }
 
-template <CacheLIneSize PixelType>
+template <SurfaceElement PixelType>
 Surface<PixelType> &Surface<PixelType>::operator=(Surface &&other) noexcept {
   if (this == &other) {
     return *this;
@@ -57,40 +60,92 @@ Surface<PixelType> &Surface<PixelType>::operator=(Surface &&other) noexcept {
   height = other.height;
   width = other.width;
   width_padded = other.width_padded;
+  total_bytes = other.total_bytes;
   surface = std::move(other.surface);
 
   other.height = 0;
   other.width = 0;
   other.width_padded = 0;
+  other.total_bytes = 0;
 
   return *this;
 }
 
-template <CacheLIneSize PixelType>
-std::tuple<std::size_t, std::size_t, std::size_t>
-Surface<PixelType>::dimensions() {
-  return {height, width, width_padded};
+template <SurfaceElement PixelType>
+const std::size_t Surface<PixelType>::get_height() const {
+  return height;
 }
 
-template <CacheLIneSize PixelType> PixelType *Surface<PixelType>::data() {
+template <SurfaceElement PixelType>
+const std::size_t Surface<PixelType>::get_width() const {
+  return width;
+}
+
+template <SurfaceElement PixelType>
+const std::size_t Surface<PixelType>::get_pitch() const {
+  return width_padded;
+}
+
+template <SurfaceElement PixelType> PixelType *Surface<PixelType>::data() {
   return surface.get();
 }
 
-template <CacheLIneSize PixelType>
-void Surface<PixelType>::init(std::size_t total_bytes) {
-  PixelType *ptr{data()};
-
-  memset(ptr, 0, total_bytes);
+template <SurfaceElement PixelType>
+const PixelType *Surface<PixelType>::data() const {
+  return surface.get();
 }
 
-template <CacheLIneSize PixelType>
-void Surface<PixelType>::fill(PixelType value, std::size_t x, std::size_t y) {
-  if (x >= height && y >= width) {
-    throw std::out_of_range("values for fill are out of range");
-  }
+template <SurfaceElement PixelType>
+void Surface<PixelType>::set(PixelType value, std::size_t y, std::size_t x) {
+  assert((y < height && x < width) && "values for set are out of range");
 
   PixelType *ptr{data()};
-  ptr[x * width_padded + y] = value;
+  ptr[y * width_padded + x] = value;
+}
+
+template <SurfaceElement PixelType>
+PixelType Surface<PixelType>::at(std::size_t y, std::size_t x) {
+  assert((y < height && x < width) && "values for set are out of range");
+
+  PixelType *ptr{data()};
+  return ptr[y * width_padded + x];
+}
+
+template <SurfaceElement PixelType>
+void Surface<PixelType>::fill(PixelType val) {
+  PixelType *ptr{data()};
+
+  for (int i{}; i < height; i++) {
+    for (int j{}; j < width; j++) {
+      ptr[i * width_padded + j] = val;
+    }
+  }
+}
+
+template <SurfaceElement PixelType> void Surface<PixelType>::init() {
+  PixelType *ptr{data()};
+
+  for (int i{}; i < height; i++) {
+    for (int j{}; j < width_padded; j++) {
+      ptr[i * width_padded + j] = INIT_VALUE;
+    }
+  }
+}
+
+template <SurfaceElement PixelType>
+const PixelType *Surface<PixelType>::get_row(std::size_t y) const {
+  assert((y < height) && "values for height are out of range");
+  const PixelType *ptr{data()};
+
+  return &ptr[y * width_padded + 0];
+}
+
+template <SurfaceElement PixelType>
+PixelType *Surface<PixelType>::get_row(std::size_t y) {
+  assert((y < height) && "values for height are out of range");
+  PixelType *ptr{data()};
+
+  return &ptr[y * width_padded + 0];
 }
 
 template class Surface<float>;
