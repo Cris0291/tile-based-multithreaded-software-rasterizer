@@ -8,11 +8,10 @@
 template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
     : height(_height), width(_width) {
-  if (height == 0 || width == 0) {
+  if (height == 0 || width == 0 || height > MAX_DIMENSION ||
+      width > MAX_DIMENSION) {
     height = 0;
     width = 0;
-    width_padded = 0;
-    total_bytes = 0;
     surface = nullptr;
 
     return;
@@ -34,7 +33,6 @@ Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
 
   surface.reset(static_cast<PixelType *>(_surface));
   width_padded = _width_padded;
-  total_bytes = _total_bytes;
 
   init();
 }
@@ -42,11 +40,10 @@ Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
 template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(Surface &&other) noexcept
     : height(other.height), width(other.width),
-      width_padded(other.width_padded), total_bytes(other.total_bytes) {
+      width_padded(other.width_padded) {
   other.height = 0;
   other.width = 0;
   other.width_padded = 0;
-  other.total_bytes = 0;
 
   surface = std::move(other.surface);
 }
@@ -60,13 +57,11 @@ Surface<PixelType> &Surface<PixelType>::operator=(Surface &&other) noexcept {
   height = other.height;
   width = other.width;
   width_padded = other.width_padded;
-  total_bytes = other.total_bytes;
   surface = std::move(other.surface);
 
   other.height = 0;
   other.width = 0;
   other.width_padded = 0;
-  other.total_bytes = 0;
 
   return *this;
 }
@@ -104,7 +99,7 @@ void Surface<PixelType>::set(PixelType value, std::size_t y, std::size_t x) {
 }
 
 template <SurfaceElement PixelType>
-PixelType Surface<PixelType>::at(std::size_t y, std::size_t x) {
+const PixelType Surface<PixelType>::at(std::size_t y, std::size_t x) {
   assert((y < height && x < width) && "values for set are out of range");
 
   PixelType *ptr{data()};

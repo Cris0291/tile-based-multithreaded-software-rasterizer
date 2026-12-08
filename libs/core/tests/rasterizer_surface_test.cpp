@@ -46,6 +46,7 @@ TEST(SurfaceTests, MovedSurface) {
   std::size_t moved_height{old_surface.get_height()};
   std::size_t moved_width{old_surface.get_width()};
   std::size_t moved_width_padded{old_surface.get_pitch()};
+  float *moved_ptr{old_surface.data()};
 
   std::size_t height{new_surface.get_height()};
   std::size_t width{new_surface.get_width()};
@@ -61,6 +62,7 @@ TEST(SurfaceTests, MovedSurface) {
   EXPECT_EQ(width, old_width);
   EXPECT_EQ(width_padded, old_width_padded);
   EXPECT_EQ(old_ptr, new_ptr);
+  EXPECT_EQ(moved_ptr, nullptr);
 }
 
 TEST(SurfaceTests, InitToZero) {
@@ -111,13 +113,15 @@ TEST(SurfaceTests, AtTest) {
   std::size_t width{surface.get_width()};
   std::size_t width_padded{surface.get_pitch()};
   float *ptr{surface.data()};
-  surface.set(5.5, 5, 7);
 
   // Act
   for (int i{}; i < height; i++) {
     for (int j{}; j < width_padded; j++) {
       if (j < width) {
-        surface.set(5.5, i, j);
+        int temp_i = i + 1;
+        int temp_j = i + 2;
+        int temp_val = temp_i * temp_j;
+        surface.set(temp_val, i, j);
       }
     }
   }
@@ -130,8 +134,11 @@ TEST(SurfaceTests, AtTest) {
       }
 
       if (j < width) {
+        int temp_i = i + 1;
+        int temp_j = i + 2;
+        int temp_val = temp_i * temp_j;
         float res{surface.at(i, j)};
-        EXPECT_EQ(res, 5.5);
+        EXPECT_EQ(res, temp_val);
       }
     }
   }
@@ -189,7 +196,8 @@ TEST(SurfaceTests, CornerPixelTest) {
 
       if (j < width) {
         float res{surface.at(i, j)};
-        if ((i != 0 && i != 6) && (j != 0 && j != 20)) {
+        if (!(i == 0 && j == 0) && !(i == 6 && j == 0) &&
+            !(i == 0 && j == 20) && !(i == 6 && j == 20)) {
           EXPECT_EQ(res, 7.0);
         }
       }
@@ -200,6 +208,8 @@ TEST(SurfaceTests, CornerPixelTest) {
   EXPECT_EQ(surface.at(6, 0), 3.2f);
   EXPECT_EQ(surface.at(0, 20), 24.7f);
   EXPECT_EQ(surface.at(6, 20), 18.5f);
+  EXPECT_EQ(surface.at(0, 0), *surface.get_row(0));
+  EXPECT_EQ(surface.at(6, 0), *surface.get_row(6));
 }
 
 TEST(SurfaceTests, MovedOperatorSurface) {
@@ -211,10 +221,12 @@ TEST(SurfaceTests, MovedOperatorSurface) {
   std::size_t old_width_padded{old_surface.get_pitch()};
 
   // Act
-  Surface<float> new_surface = std::move(old_surface);
+  Surface<float> new_surface{2, 3};
+  new_surface = std::move(old_surface);
   std::size_t moved_height{old_surface.get_height()};
   std::size_t moved_width{old_surface.get_width()};
   std::size_t moved_width_padded{old_surface.get_pitch()};
+  float *moved_ptr{old_surface.data()};
 
   std::size_t height{new_surface.get_height()};
   std::size_t width{new_surface.get_width()};
@@ -230,4 +242,36 @@ TEST(SurfaceTests, MovedOperatorSurface) {
   EXPECT_EQ(width, old_width);
   EXPECT_EQ(width_padded, old_width_padded);
   EXPECT_EQ(old_ptr, new_ptr);
+  EXPECT_EQ(moved_ptr, nullptr);
+}
+
+TEST(SurfaceTests, EmptySurface) {
+  // Arrange
+  Surface<float> surface_empty_1{0, 0};
+  Surface<float> surface_empty_2{13, 0};
+  Surface<float> surface_empty_3{0, 13};
+
+  // Act
+  std::size_t height_1{surface_empty_1.get_height()};
+  std::size_t width_1{surface_empty_1.get_width()};
+  std::size_t width_padded_1{surface_empty_1.get_pitch()};
+
+  std::size_t height_2{surface_empty_2.get_height()};
+  std::size_t width_2{surface_empty_2.get_width()};
+  std::size_t width_padded_2{surface_empty_2.get_pitch()};
+
+  std::size_t height_3{surface_empty_3.get_height()};
+  std::size_t width_3{surface_empty_3.get_width()};
+  std::size_t width_padded_3{surface_empty_3.get_pitch()};
+
+  // Assert
+  EXPECT_EQ(height_1, 0);
+  EXPECT_EQ(width_1, 0);
+  EXPECT_EQ(width_padded_1, 0);
+  EXPECT_EQ(height_2, 0);
+  EXPECT_EQ(width_2, 0);
+  EXPECT_EQ(width_padded_2, 0);
+  EXPECT_EQ(height_3, 0);
+  EXPECT_EQ(width_3, 0);
+  EXPECT_EQ(width_padded_3, 0);
 }

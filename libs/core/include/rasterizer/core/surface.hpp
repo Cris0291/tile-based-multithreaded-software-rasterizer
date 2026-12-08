@@ -9,19 +9,19 @@ template <typename T>
 concept SurfaceElement =
     (64 % sizeof(T) == 0) && std::is_trivially_copyable_v<T>;
 
-template <typename pixel> struct AlignedDelter {
+template <typename pixel> struct AlignedDeleter {
   void operator()(pixel *ptr) { std::free(ptr); }
 };
 
 template <SurfaceElement PixelType> class Surface {
 private:
   static constexpr std::size_t CACHE_LINE_SIZE{64};
+  static constexpr std::size_t MAX_DIMENSION{65536};
   static constexpr PixelType INIT_VALUE{};
-  std::size_t height;
-  std::size_t width;
-  std::size_t width_padded;
-  std::size_t total_bytes;
-  std::unique_ptr<PixelType, AlignedDelter<PixelType>> surface;
+  std::size_t height{};
+  std::size_t width{};
+  std::size_t width_padded{};
+  std::unique_ptr<PixelType, AlignedDeleter<PixelType>> surface;
   void init();
 
 public:
@@ -36,7 +36,7 @@ public:
   PixelType *data();
   const PixelType *data() const;
   void set(PixelType val, std::size_t y, std::size_t x);
-  PixelType at(std::size_t y, std::size_t x);
+  const PixelType at(std::size_t y, std::size_t x);
   void fill(PixelType val);
   PixelType *get_row(std::size_t y);
   const PixelType *get_row(std::size_t y) const;
