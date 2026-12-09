@@ -1,9 +1,13 @@
 #include "rasterizer/core/surface.hpp"
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <type_traits>
 
 template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
@@ -141,6 +145,39 @@ PixelType *Surface<PixelType>::get_row(std::size_t y) {
   PixelType *ptr{data()};
 
   return &ptr[y * width_padded + 0];
+}
+
+template <SurfaceElement PixelType>
+std::uint8_t Surface<PixelType>::to_RBG8(std::size_t y, std::size_t x) {
+  assert((y < height && x < width) && "values for set are out of range");
+
+  PixelType *ptr{data()};
+  PixelType val_f{ptr[y * width_padded + x]};
+
+  if constexpr (std::is_same_v<PixelType, float>) {
+    return val_f;
+  }
+
+  float ceiled_float{std::ceil(val_f * 255.0f)};
+  float clamped_float{std::clamp(ceiled_float, 0.0f, 255.0f)};
+  std::uint8_t val_8{static_cast<std::uint8_t>(clamped_float)};
+
+  return val_8;
+}
+
+template <SurfaceElement PixelType>
+float Surface<PixelType>::to_float(std::size_t y, std::size_t x) {
+  assert((y < height && x < width) && "values for set are out of range");
+
+  PixelType *ptr{data()};
+  PixelType val_8{ptr[y * width_padded + x]};
+
+  if constexpr (std::is_same_v<PixelType, std::uint8_t>) {
+    return val_8;
+  }
+
+  float val_f{val_8 / 255.0f};
+  return val_f;
 }
 
 template class Surface<float>;

@@ -14,7 +14,7 @@ TEST(SurfaceTests, AddressAlignment) {
   EXPECT_EQ((addr_ptr & (CACHE_LINE_SIZE - 1)), 0);
 }
 
-TEST(SurfaceTests, RowAlignemt) {
+TEST(SurfaceTests, RowAlignment) {
   // Arrange
   std::size_t CACHE_LINE_SIZE{64};
   Surface<float> surface{10, 13};
@@ -159,7 +159,7 @@ TEST(SurfaceTests, RowPointerTest) {
   }
 }
 
-TEST(SurfaceTests, DiemnsionsTest) {
+TEST(SurfaceTests, DimensionsTest) {
   // Arrange
   Surface<float> surface{10, 13};
 

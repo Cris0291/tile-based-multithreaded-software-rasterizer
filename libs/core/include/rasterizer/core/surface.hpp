@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <type_traits>
@@ -40,4 +41,6 @@ public:
   void fill(PixelType val);
   PixelType *get_row(std::size_t y);
   const PixelType *get_row(std::size_t y) const;
+  std::uint8_t to_RBG8(std::size_t y, std::size_t x);
+  float to_float(std::size_t y, std::size_t x);
 };
