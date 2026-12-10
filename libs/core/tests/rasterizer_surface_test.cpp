@@ -1,6 +1,8 @@
 #include "rasterizer/core/surface.hpp"
 #include "gtest/gtest.h"
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <utility>
 
 TEST(SurfaceTests, AddressAlignment) {
@@ -274,4 +276,131 @@ TEST(SurfaceTests, EmptySurface) {
   EXPECT_EQ(height_3, 0);
   EXPECT_EQ(width_3, 0);
   EXPECT_EQ(width_padded_3, 0);
+}
+
+TEST(SurfaceTests, RoundTripFloat8Bit) {
+  // Arrange
+  Surface<float> surface_float{22, 77};
+  Surface<std::uint8_t> surface_8bit{22, 77};
+  std::size_t y{10};
+  std::size_t x{14};
+  float test_float{1.0};
+  std::uint8_t test_8bit{255};
+
+  // Act
+  surface_float.set(test_float, y, x);
+  surface_8bit.set(test_8bit, y, x);
+  std::uint8_t val_8bit{surface_float.to_8bit(y, x)};
+  float val_float{surface_8bit.to_float(y, x)};
+
+  // Assert
+  EXPECT_EQ(val_float, 1.0f);
+  EXPECT_EQ(val_8bit, 255);
+}
+
+TEST(SurfaceTests, NanClampTest) {
+  // Arrange
+  Surface<float> surface{22, 77};
+  float nan{std::numeric_limits<float>::quiet_NaN()};
+  std::size_t y{17};
+  std::size_t x{20};
+
+  // Act
+  surface.set(nan, y, x);
+  std::uint8_t res{surface.to_8bit(y, x)};
+
+  // Assert
+  EXPECT_EQ(res, 0);
+}
+
+TEST(SurfaceTests, ClampedFloats) {
+  // Arrange
+  Surface<float> surface{22, 77};
+  float neg{-15.5};
+  float pos{15.5};
+  std::size_t y_negative{17};
+  std::size_t x_negative{20};
+  std::size_t y_positive{9};
+  std::size_t x_positive{7};
+
+  // Act
+  surface.set(neg, y_negative, x_negative);
+  surface.set(pos, y_positive, x_positive);
+  std::uint8_t res_neg{surface.to_8bit(y_negative, x_negative)};
+std:
+  uint8_t res_pos{surface.to_8bit(y_positive, x_positive)};
+
+  // Assert
+  EXPECT_EQ(res_neg, 0);
+  EXPECT_EQ(res_pos, 255);
+}
+
+TEST(SurfaceTests, FromFloatToRound8Bit) {
+  // Arrange
+  Surface<float> surface{32, 87};
+  float test_val_1{0.50196};
+  float test_val_2{0.498039};
+  float test_val_3{0.25098};
+  float test_val_4{0.996078};
+
+  std::size_t y_pos_1{5};
+  std::size_t x_pos_1{7};
+  std::size_t y_pos_2{11};
+  std::size_t x_pos_2{25};
+  std::size_t y_pos_3{14};
+  std::size_t x_pos_3{50};
+  std::size_t y_pos_4{30};
+  std::size_t x_pos_4{37};
+
+  // Act
+  surface.set(test_val_1, y_pos_1, x_pos_1);
+  surface.set(test_val_2, y_pos_2, x_pos_2);
+  surface.set(test_val_3, y_pos_3, x_pos_3);
+  surface.set(test_val_4, y_pos_4, x_pos_4);
+
+  std::uint8_t res_1{surface.to_8bit(y_pos_1, x_pos_1)};
+  std::uint8_t res_2{surface.to_8bit(y_pos_2, x_pos_2)};
+  std::uint8_t res_3{surface.to_8bit(y_pos_3, x_pos_3)};
+  std::uint8_t res_4{surface.to_8bit(y_pos_4, x_pos_4)};
+
+  // Assert
+  EXPECT_EQ(res_1, 128);
+  EXPECT_EQ(res_2, 127);
+  EXPECT_EQ(res_3, 64);
+  EXPECT_EQ(res_4, 254);
+}
+
+TEST(SurfaceTests, From8BitToFloat) {
+  // Arrange
+  Surface<std::uint8_t> surface{32, 87};
+  std::uint8_t test_val_1{128};
+  std::uint8_t test_val_2{127};
+  std::uint8_t test_val_3{64};
+  std::uint8_t test_val_4{254};
+
+  std::size_t y_pos_1{5};
+  std::size_t x_pos_1{7};
+  std::size_t y_pos_2{11};
+  std::size_t x_pos_2{25};
+  std::size_t y_pos_3{14};
+  std::size_t x_pos_3{50};
+  std::size_t y_pos_4{30};
+  std::size_t x_pos_4{37};
+
+  // Act
+  surface.set(test_val_1, y_pos_1, x_pos_1);
+  surface.set(test_val_2, y_pos_2, x_pos_2);
+  surface.set(test_val_3, y_pos_3, x_pos_3);
+  surface.set(test_val_4, y_pos_4, x_pos_4);
+
+  float res_1{surface.to_float(y_pos_1, x_pos_1)};
+  float res_2{surface.to_float(y_pos_2, x_pos_2)};
+  float res_3{surface.to_float(y_pos_3, x_pos_3)};
+  float res_4{surface.to_float(y_pos_4, x_pos_4)};
+
+  // Assert
+  EXPECT_EQ(res_1, 0.50196);
+  EXPECT_EQ(res_2, 0.498039);
+  EXPECT_EQ(res_3, 0.25098);
+  EXPECT_EQ(res_4, 0.996078);
 }

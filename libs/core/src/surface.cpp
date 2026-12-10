@@ -148,15 +148,18 @@ PixelType *Surface<PixelType>::get_row(std::size_t y) {
 }
 
 template <SurfaceElement PixelType>
-std::uint8_t Surface<PixelType>::to_RBG8(std::size_t y, std::size_t x) {
+std::uint8_t Surface<PixelType>::to_8bit(std::size_t y, std::size_t x) {
   assert((y < height && x < width) && "values for set are out of range");
 
   PixelType *ptr{data()};
   PixelType val_f{ptr[y * width_padded + x]};
 
-  if constexpr (std::is_same_v<PixelType, float>) {
+  if constexpr (std::is_same_v<PixelType, std::uint8_t>) {
     return val_f;
   }
+
+  if (std::isnan(val_f))
+    val_f = 0.0f;
 
   float ceiled_float{std::ceil(val_f * 255.0f)};
   float clamped_float{std::clamp(ceiled_float, 0.0f, 255.0f)};
@@ -172,7 +175,7 @@ float Surface<PixelType>::to_float(std::size_t y, std::size_t x) {
   PixelType *ptr{data()};
   PixelType val_8{ptr[y * width_padded + x]};
 
-  if constexpr (std::is_same_v<PixelType, std::uint8_t>) {
+  if constexpr (std::is_same_v<PixelType, float>) {
     return val_8;
   }
 
@@ -181,3 +184,4 @@ float Surface<PixelType>::to_float(std::size_t y, std::size_t x) {
 }
 
 template class Surface<float>;
+template class Surface<std::uint8_t>;

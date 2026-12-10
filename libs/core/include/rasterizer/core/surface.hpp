@@ -41,6 +41,6 @@ public:
   void fill(PixelType val);
   PixelType *get_row(std::size_t y);
   const PixelType *get_row(std::size_t y) const;
-  std::uint8_t to_RBG8(std::size_t y, std::size_t x);
+  std::uint8_t to_8bit(std::size_t y, std::size_t x);
   float to_float(std::size_t y, std::size_t x);
 };
