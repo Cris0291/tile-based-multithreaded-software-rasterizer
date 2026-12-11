@@ -1,4 +1,5 @@
 #include <cstdint>
+namespace color {
 
 struct RGB8 {
   std::uint8_t r;
@@ -13,3 +14,9 @@ struct Colorf {
   float b;
   float a;
 };
+
+float to_float(std::uint8_t val_8);
+std::uint8_t to_8bit(float val_f);
+Colorf to_colorf(RGB8 rgb8);
+RGB8 to_rbg8(Colorf colorf);
+} // namespace color
