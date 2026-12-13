@@ -1,13 +1,11 @@
 #include "rasterizer/core/surface.hpp"
+#include "rasterizer/core/color.hpp"
 #include <algorithm>
 #include <cassert>
-#include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include <type_traits>
 
 template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
@@ -149,3 +147,4 @@ PixelType *Surface<PixelType>::get_row(std::size_t y) {
 
 template class Surface<float>;
 template class Surface<std::uint8_t>;
+template class Surface<color::RGB8>;

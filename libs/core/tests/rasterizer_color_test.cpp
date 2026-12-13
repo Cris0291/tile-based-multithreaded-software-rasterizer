@@ -79,3 +79,31 @@ TEST(ColorTests, From8BitToFloat) {
   EXPECT_NEAR(res_3, 64.0f / 255.0f, 0.000001f);
   EXPECT_NEAR(res_4, 254.0f / 255.0f, 0.000001f);
 }
+
+TEST(ColorTests, FromColorfToRGB8) {
+  // Arrange
+  color::Colorf colorf{0.0, 0.25, 0.5, 1.0};
+
+  // Act
+  color::RGB8 rgb8{color::to_rgb8(colorf)};
+
+  // Assert
+  EXPECT_EQ(rgb8.r, 0);
+  EXPECT_EQ(rgb8.g, 64);
+  EXPECT_EQ(rgb8.b, 128);
+  EXPECT_EQ(rgb8.a, 255);
+}
+
+TEST(ColorTests, FromRGB8ToColorf) {
+  // Arrange
+  color::RGB8 rgb8{0, 64, 128, 255};
+
+  // Act
+  color::Colorf colorf{color::to_colorf(rgb8)};
+
+  // Assert
+  EXPECT_NEAR(colorf.r, 0.0f, 1e-6f);
+  EXPECT_NEAR(colorf.g, 64.0f / 255.0f, 1e-6f);
+  EXPECT_NEAR(colorf.b, 128.0f / 255.0f, 1e-6f);
+  EXPECT_NEAR(colorf.a, 255.0f / 255.0f, 1e-6f);
+}

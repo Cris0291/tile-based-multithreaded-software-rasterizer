@@ -19,7 +19,17 @@ std::uint8_t to_8bit(float val_f) {
   return val_8;
 }
 
-Colorf to_colorf(RGB8 rgb8) {}
+Colorf to_colorf(RGB8 rgb8) {
+  return Colorf{.r = to_float(rgb8.r),
+                .g = to_float(rgb8.g),
+                .b = to_float(rgb8.b),
+                .a = to_float(rgb8.a)};
+}
 
-RGB8 to_rbg8(Colorf colorf) {}
+RGB8 to_rgb8(Colorf colorf) {
+  return RGB8{.r = to_8bit(colorf.r),
+              .g = to_8bit(colorf.g),
+              .b = to_8bit(colorf.b),
+              .a = to_8bit(colorf.a)};
+}
 } // namespace color
