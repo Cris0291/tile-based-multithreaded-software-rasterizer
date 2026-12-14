@@ -1,13 +1,14 @@
 #include "rasterizer/core/ppm.hpp"
 #include "rasterizer/core/color.hpp"
-#include <cstddef>
+#include "rasterizer/core/surface.hpp"
 #include <ios>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
-void ppm::from_pixels_to_image(Surface<color::RGB8> &pixels,
-                               std::ostringstream &out) {
+namespace ppm {
+
+void from_pixels_to_image(Surface<color::RGB8> &pixels,
+                          std::ostringstream &out) {
   std::size_t height{pixels.get_height()};
   std::size_t width{pixels.get_width()};
 
@@ -25,7 +26,7 @@ void ppm::from_pixels_to_image(Surface<color::RGB8> &pixels,
   }
 }
 
-Surface<color::RGB8> ppm::from_image_to_pixels(std::istringstream &in) {
+Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
   std::string p6{};
   std::string height_width{};
   std::string max_val_str{};
@@ -56,6 +57,8 @@ Surface<color::RGB8> ppm::from_image_to_pixels(std::istringstream &in) {
   if (std::getline(in, max_val_str)) {
     try {
       max_val = std::stoi(max_val_str);
+      if (max_val != 255)
+        throw std::runtime_error("max value was not correctly set");
     } catch (...) {
       throw;
     }
@@ -63,20 +66,49 @@ Surface<color::RGB8> ppm::from_image_to_pixels(std::istringstream &in) {
     throw std::runtime_error("max value could not be read");
   }
 
-  std::vector<std::byte> buffer(width * 3);
+  std::vector<std::byte> buffer(height * width * 3);
+  std::vector<color::RGB8> pixels{};
   int n{};
   int total_row_size{width * 3};
+  int size_read{};
+  int last_pos_processed{};
 
   while (n < height) {
     int internal_row_read{};
 
     while (internal_row_read < total_row_size) {
-      in.read(reinterpret_cast<char *>(buffer.data() + internal_row_read),
+      in.read(reinterpret_cast<char *>(buffer.data() + size_read),
               total_row_size - internal_row_read);
       std::streamsize bytes_read{in.gcount()};
       internal_row_read = bytes_read;
     }
-
+    internal_row_read = 0;
     // process row
+    process_bytes(buffer, pixels, last_pos_processed, size_read);
+    n++;
   }
+  if (size_read != (height * width * 3))
+    throw std::runtime_error(
+        "size of pixles did nto match with height and width");
+
+  return Surface<color::RGB8>(height, width, pixels);
 }
+
+void process_bytes(std::vector<std::byte> &bytes,
+                   std::vector<color::RGB8> &pixels, int &last_pos,
+                   const int &size_read) {
+  int elements_to_process{size_read - last_pos};
+  int number_of_rgb8_by_3{elements_to_process - (elements_to_process % 3)};
+  int starting_pos{last_pos + 3};
+
+  for (int k{starting_pos}; starting_pos < number_of_rgb8_by_3; k += 3) {
+    pixels.emplace_back(
+        color::RGB8{.r = static_cast<std::uint8_t>(bytes[k - 2]),
+                    .g = static_cast<std::uint8_t>(bytes[k - 1]),
+                    .b = static_cast<std::uint8_t>(bytes[k])});
+  }
+
+  last_pos = number_of_rgb8_by_3;
+}
+
+} // namespace ppm

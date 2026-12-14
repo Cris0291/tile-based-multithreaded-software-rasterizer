@@ -40,6 +40,19 @@ Surface<PixelType>::Surface(std::size_t _height, std::size_t _width)
 }
 
 template <SurfaceElement PixelType>
+Surface<PixelType>::Surface(std::size_t _height, std::size_t _width,
+                            std::vector<PixelType> rgb8s)
+    : height(_height), width(_width) {
+  PixelType *ptr{data()};
+
+  for (int i{}; i < height; i++) {
+    for (int j{}; j < width; j++) {
+      ptr[i * width_padded + j] = rgb8s[i * width_padded + j];
+    }
+  }
+}
+
+template <SurfaceElement PixelType>
 Surface<PixelType>::Surface(Surface &&other) noexcept
     : height(other.height), width(other.width),
       width_padded(other.width_padded) {

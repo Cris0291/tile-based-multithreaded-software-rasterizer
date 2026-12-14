@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <memory>
 #include <type_traits>
+#include <vector>
 
 template <typename T>
 concept SurfaceElement =
@@ -26,6 +27,8 @@ private:
 
 public:
   Surface(std::size_t _height, std::size_t _width);
+  Surface(std::size_t _height, std::size_t _width,
+          std::vector<PixelType> rgb8s);
   Surface(const Surface &other) = delete;
   Surface(Surface &&other) noexcept;
   Surface &operator=(const Surface &other) = delete;
