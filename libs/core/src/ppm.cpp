@@ -27,8 +27,9 @@ void from_pixels_to_image(Surface<color::RGB8> &pixels,
 }
 
 Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
+  std::size_t MAX_DIMENSION{65536};
   std::string p6{};
-  std::string height_width{};
+  std::string width_height{};
   std::string max_val_str{};
   int height{};
   int width{};
@@ -39,12 +40,12 @@ Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
     throw std::runtime_error("magic number does not match unkown format");
   }
 
-  if (!std::getline(in, height_width)) {
+  if (!std::getline(in, width_height)) {
     throw std::runtime_error("height and width could not be read wrong format");
   }
 
-  std::istringstream dimensions_res{height_width};
-  if (!(dimensions_res >> height >> width)) {
+  std::istringstream dimensions_res{width_height};
+  if (!(dimensions_res >> width >> height)) {
     throw std::runtime_error(
         "height and width could were not in the right format");
   }
@@ -52,6 +53,11 @@ Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
   char leftover;
   if (dimensions_res >> leftover) {
     throw std::runtime_error("incorrect format");
+  }
+
+  if (height <= 0 || width <= 0 || height > MAX_DIMENSION ||
+      width > MAX_DIMENSION) {
+    throw std::runtime_error("dimensions are not valid");
   }
 
   if (std::getline(in, max_val_str)) {
@@ -66,49 +72,42 @@ Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
     throw std::runtime_error("max value could not be read");
   }
 
-  std::vector<std::byte> buffer(height * width * 3);
-  std::vector<color::RGB8> pixels{};
-  int n{};
   int total_row_size{width * 3};
+  std::vector<std::byte> buffer(total_row_size);
+  Surface<color::RGB8> pixels{static_cast<std::size_t>(height),
+                              static_cast<std::size_t>(width)};
+  int n{};
   int size_read{};
   int last_pos_processed{};
 
   while (n < height) {
-    int internal_row_read{};
+    in.read(reinterpret_cast<char *>(buffer.data()), total_row_size);
+    std::streamsize bytes_read{in.gcount()};
 
-    while (internal_row_read < total_row_size) {
-      in.read(reinterpret_cast<char *>(buffer.data() + size_read),
-              total_row_size - internal_row_read);
-      std::streamsize bytes_read{in.gcount()};
-      internal_row_read = bytes_read;
-    }
-    internal_row_read = 0;
-    // process row
-    process_bytes(buffer, pixels, last_pos_processed, size_read);
+    if (bytes_read != total_row_size)
+      throw std::runtime_error(
+          "file is truncated and could not read the whole data");
+
+    process_bytes(buffer, pixels, height);
     n++;
   }
-  if (size_read != (height * width * 3))
-    throw std::runtime_error(
-        "size of pixles did nto match with height and width");
 
-  return Surface<color::RGB8>(height, width, pixels);
+  return pixels;
 }
 
-void process_bytes(std::vector<std::byte> &bytes,
-                   std::vector<color::RGB8> &pixels, int &last_pos,
-                   const int &size_read) {
-  int elements_to_process{size_read - last_pos};
-  int number_of_rgb8_by_3{elements_to_process - (elements_to_process % 3)};
-  int starting_pos{last_pos + 3};
+void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
+                   const int height) {
+  int k{};
+  color::RGB8 *row{pixels.get_row(height)};
+  for (int i{2}; i < bytes.size(); i += 3) {
+    color::RGB8 rgb8{.r = static_cast<std::uint8_t>(bytes[i - 2]),
+                     .g = static_cast<std::uint8_t>(bytes[i - 1]),
+                     .b = static_cast<std::uint8_t>(bytes[i]),
+                     .a = 255};
 
-  for (int k{starting_pos}; starting_pos < number_of_rgb8_by_3; k += 3) {
-    pixels.emplace_back(
-        color::RGB8{.r = static_cast<std::uint8_t>(bytes[k - 2]),
-                    .g = static_cast<std::uint8_t>(bytes[k - 1]),
-                    .b = static_cast<std::uint8_t>(bytes[k])});
+    row[k] = rgb8;
+    k++;
   }
-
-  last_pos = number_of_rgb8_by_3;
 }
 
 } // namespace ppm
