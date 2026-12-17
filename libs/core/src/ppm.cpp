@@ -110,4 +110,31 @@ void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
   }
 }
 
+void parse_header(std::istringstream &in) {
+  HeaderState currState{HeaderState::NewState};
+  HeaderState nextState{HeaderState::NewState};
+  char currChar{};
+
+  while (in.get(currChar)) {
+    switch (currState) {
+    case HeaderState::NewState: {
+      if ()
+    }
+    case HeaderState::MagicNumber: {
+    }
+    case HeaderState::Width: {
+    }
+    case HeaderState::Height: {
+    }
+    case HeaderState::MaxValue: {
+    }
+    case HeaderState::Comment: {
+    }
+    case HeaderState::WhiteSpace: {
+    }
+    }
+    currState = nextState;
+  }
+}
+
 } // namespace ppm
