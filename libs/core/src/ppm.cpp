@@ -114,23 +114,75 @@ void parse_header(std::istringstream &in) {
   HeaderState currState{HeaderState::NewState};
   HeaderState nextState{HeaderState::NewState};
   char currChar{};
+  bool header_last_value{};
+  bool continue_loop{true};
 
-  while (in.get(currChar)) {
+  while (continue_loop || in.peek() != std::char_traits<char>::eof()) {
+    in.get(currChar);
     switch (currState) {
+      if (header_last_value) {
+        int next{in.peek()};
+        char next_char{static_cast<char>(next)};
+
+        if (!WhiteSpaceDigits.at(static_cast<char>(currChar)) ||
+            WhiteSpaceDigits.at(static_cast<char>(next_char)) ||
+            next_char == '#') {
+          throw std::runtime_error("last value of header must be a whitespace");
+        }
+        continue_loop = false;
+        break;
+      }
     case HeaderState::NewState: {
-      if ()
+      if (WhiteSpaceDigits.at(static_cast<std::uint8_t>(currChar))) {
+        nextState = HeaderState::WhiteSpace;
+      } else if (Comment.at(static_cast<std::uint8_t>(currChar))) {
+        nextState = HeaderState::Comment;
+      } else if (NumericDigits.at(static_cast<std::uint8_t>(currChar))) {
+        nextState = HeaderState::Numeric;
+      } else if (StringDigits.at(static_cast<std::uint8_t>(currChar))) {
+        nextState = HeaderState::Characters;
+      }
     }
-    case HeaderState::MagicNumber: {
+    case HeaderState::Characters: {
+      if (currChar != 'P') {
+        throw std::runtime_error("header has not the right format, a copmment "
+                                 "was not prepended with #");
+      }
+      int next{in.peek()};
+      if (static_cast<char>(next) != '6') {
+        throw std::runtime_error("magic number was ill formed");
+      }
+      in.get(currChar);
+      nextState = HeaderState::NewState;
     }
-    case HeaderState::Width: {
-    }
-    case HeaderState::Height: {
-    }
-    case HeaderState::MaxValue: {
+    case HeaderState::Numeric: {
     }
     case HeaderState::Comment: {
+      int next{in.peek()};
+      char next_char{static_cast<char>(next)};
+      if (next == std::char_traits<char>::eof()) {
+        throw std::runtime_error("file is truncated");
+      }
+
+      while (!CommentEnding.at(static_cast<std::uint8_t>(next_char))) {
+        in.get(currChar);
+        next = in.peek();
+        if (next == std::char_traits<char>::eof()) {
+          throw std::runtime_error("file is truncated");
+        }
+
+        next_char = static_cast<char>(next);
+      }
     }
     case HeaderState::WhiteSpace: {
+      int next{in.peek()};
+      char next_char{static_cast<char>(next)};
+
+      while (WhiteSpaceDigits.at(static_cast<std::uint8_t>(next_char))) {
+        in.get(currChar);
+        next = in.peek();
+        next_char = static_cast<char>(next);
+      }
     }
     }
     currState = nextState;

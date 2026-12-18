@@ -10,15 +10,7 @@
 #include <vector>
 
 namespace ppm {
-enum class HeaderState {
-  NewState,
-  MagicNumber,
-  Width,
-  Height,
-  MaxValue,
-  Comment,
-  WhiteSpace
-};
+enum class HeaderState { NewState, Characters, Numeric, Comment, WhiteSpace };
 
 static constexpr auto make_table(const std::string_view characters) {
   std::array<bool, 256> lut{0};
@@ -31,6 +23,7 @@ static constexpr auto make_table(const std::string_view characters) {
 constexpr auto WhiteSpaceDigits = make_table(" \t\n\r\v\f");
 constexpr auto NumericDigits = make_table("0123456789");
 constexpr auto Comment = make_table("#");
+constexpr auto CommentEnding = make_table(" \n\r");
 constexpr auto StringDigits =
     make_table("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
