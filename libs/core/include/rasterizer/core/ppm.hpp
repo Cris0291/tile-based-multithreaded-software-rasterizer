@@ -7,10 +7,18 @@
 #include <cstdint>
 #include <sstream>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace ppm {
-enum class HeaderState { NewState, Characters, Numeric, Comment, WhiteSpace };
+enum class HeaderState {
+  NewState,
+  Characters,
+  Numeric,
+  Comment,
+  WhiteSpace,
+  Null
+};
 
 static constexpr auto make_table(const std::string_view characters) {
   std::array<bool, 256> lut{0};
@@ -32,5 +40,5 @@ void from_pixels_to_image(Surface<color::RGB8> &pixels,
 Surface<color::RGB8> from_image_to_pixels(std::istringstream &in);
 void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
                    const int height);
-void parse_header(std::istringstream &in);
+std::pair<int, int> parse_header(std::istringstream &in);
 } // namespace ppm
