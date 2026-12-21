@@ -5,7 +5,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <sstream>
+#include <istream>
+#include <ostream>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -35,10 +36,10 @@ constexpr auto CommentEnding = make_table(" \n\r");
 constexpr auto StringDigits =
     make_table("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
-void from_pixels_to_image(Surface<color::RGB8> &pixels,
-                          std::ostringstream &out);
-Surface<color::RGB8> from_image_to_pixels(std::istringstream &in);
+void from_pixels_to_image(const Surface<color::RGB8> &pixels,
+                          std::ostream &out);
+Surface<color::RGB8> from_image_to_pixels(std::istream &in);
 void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
                    const int height);
-std::pair<int, int> parse_header(std::istringstream &in);
+std::pair<int, int> parse_header(std::istream &in);
 } // namespace ppm

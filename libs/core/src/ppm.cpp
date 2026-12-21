@@ -2,15 +2,17 @@
 #include "rasterizer/core/color.hpp"
 #include "rasterizer/core/surface.hpp"
 #include <ios>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 
 namespace ppm {
 
-void from_pixels_to_image(Surface<color::RGB8> &pixels,
-                          std::ostringstream &out) {
+void from_pixels_to_image(const Surface<color::RGB8> &pixels,
+                          std::ostream &out) {
   std::size_t height{pixels.get_height()};
   std::size_t width{pixels.get_width()};
+  std::vector<std::uint8_t> buffer(width * 3);
 
   // write header
   out << "P6" << "\n";
@@ -21,12 +23,16 @@ void from_pixels_to_image(Surface<color::RGB8> &pixels,
   for (int i{}; i < height; i++) {
     const color::RGB8 *row_rgb8{pixels.get_row(i)};
     for (int j{}; j < width; j++) {
-      out << row_rgb8[j].r << row_rgb8[j].g << row_rgb8[j].b;
+      buffer.push_back(row_rgb8[j].r);
+      buffer.push_back(row_rgb8[j].g);
+      buffer.push_back(row_rgb8[j].b);
     }
+    out.write(reinterpret_cast<const char *>(buffer.data()), buffer.size());
+    buffer.clear();
   }
 }
 
-Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
+Surface<color::RGB8> from_image_to_pixels(std::istream &in) {
   std::size_t MAX_DIMENSION{65536};
   auto [width, height]{parse_header(in)};
 
@@ -51,7 +57,7 @@ Surface<color::RGB8> from_image_to_pixels(std::istringstream &in) {
       throw std::runtime_error(
           "file is truncated and could not read the whole data");
 
-    process_bytes(buffer, pixels, height);
+    process_bytes(buffer, pixels, n);
     n++;
   }
 
@@ -73,7 +79,7 @@ void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
   }
 }
 
-std::pair<int, int> parse_header(std::istringstream &in) {
+std::pair<int, int> parse_header(std::istream &in) {
   HeaderState currState{HeaderState::NewState};
   HeaderState nextState{HeaderState::NewState};
   char currChar{};
@@ -100,7 +106,9 @@ std::pair<int, int> parse_header(std::istringstream &in) {
     }
     switch (currState) {
     case HeaderState::NewState: {
-      in.get(currChar);
+      if (!in.get(currChar))
+        throw std::runtime_error("header had not the right format");
+
       if (WhiteSpaceDigits.at(static_cast<std::uint8_t>(currChar))) {
         nextState = HeaderState::WhiteSpace;
       } else if (Comment.at(static_cast<std::uint8_t>(currChar))) {
@@ -181,24 +189,29 @@ std::pair<int, int> parse_header(std::istringstream &in) {
 
         nextState = HeaderState::NewState;
         break;
-      }
-
-      if (after_dimensions) {
+      } else if (after_dimensions) {
         if (currChar != '2') {
           throw std::runtime_error("max value was ill-formed");
         }
 
-        in.get(currChar);
+        if (!in.get(currChar))
+          throw std::runtime_error("header had not the right format");
+
         if (currChar != '5') {
           throw std::runtime_error("max value was ill-formed");
         }
 
-        in.get(currChar);
+        if (!in.get(currChar))
+          throw std::runtime_error("header had not the right format");
+
         if (currChar != '5') {
           throw std::runtime_error("max value was ill-formed");
         }
 
         header_last_value = true;
+      } else {
+        throw std::runtime_error("header was ill-formed numbers should only be "
+                                 "included in width, height or max value");
       }
 
       nextState = HeaderState::NewState;

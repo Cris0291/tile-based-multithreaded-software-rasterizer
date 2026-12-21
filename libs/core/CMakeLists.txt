@@ -9,6 +9,10 @@ target_link_libraries(surface_tests PRIVATE rasterizer_core GTest::gtest_main)
 add_executable(color_tests tests/rasterizer_color_test.cpp)
 target_link_libraries(color_tests PRIVATE rasterizer_core GTest::gtest_main)
 
+add_executable(ppm_tests tests/rasterizer_ppm_test.cpp)
+target_link_libraries(ppm_tests PRIVATE rasterizer_core GTest::gtest_main)
+
 include(GoogleTest)
 gtest_discover_tests(surface_tests)
 gtest_discover_tests(color_tests)
+gtest_discover_tests(ppm_tests)
