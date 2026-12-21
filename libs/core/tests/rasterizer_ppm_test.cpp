@@ -3,7 +3,6 @@
 #include "rasterizer/core/surface.hpp"
 #include "gtest/gtest.h"
 #include <cstddef>
-#include <iostream>
 #include <sstream>
 
 bool compare_surfaces(Surface<color::RGB8> &pixels1,
@@ -53,4 +52,18 @@ TEST(PpmTests, RoundTrip) {
   Surface<color::RGB8> surface_res{ppm::from_image_to_pixels(stream)};
   bool res{compare_surfaces(surface, surface_res)};
   EXPECT_TRUE(res);
+}
+
+TEST(PpmTests, BrokenMagicNumber) {
+  // Arrange
+  std::string test_header{"P5"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::BadMagicNumber);
+  }
 }

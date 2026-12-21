@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <istream>
 #include <ostream>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -42,4 +44,29 @@ Surface<color::RGB8> from_image_to_pixels(std::istream &in);
 void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
                    const int height);
 std::pair<int, int> parse_header(std::istream &in);
+
+enum class ParseErrorDescription {
+  Null,
+  Truncated,
+  BadMagicNumber,
+  NotAllowedDimension,
+  IncorrectLastValue,
+  IncorrectLastSpace,
+  WrongPlacedCharacter,
+  WrongPlacedNumber,
+  UnknownCharacter
+};
+
+class ParseError : std::runtime_error {
+private:
+  ParseErrorDescription error_description{ParseErrorDescription::Null};
+
+public:
+  using std::runtime_error::runtime_error;
+  ParseError(const std::string &msg, ParseErrorDescription description)
+      : std::runtime_error(msg), error_description(description) {}
+  const ParseErrorDescription description() const noexcept {
+    return error_description;
+  }
+};
 } // namespace ppm

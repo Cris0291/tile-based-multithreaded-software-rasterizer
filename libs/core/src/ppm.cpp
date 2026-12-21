@@ -80,13 +80,12 @@ void process_bytes(std::vector<std::byte> &bytes, Surface<color::RGB8> &pixels,
 }
 
 std::pair<int, int> parse_header(std::istream &in) {
+  constexpr static int MAX_DIMENSION{65536};
   HeaderState currState{HeaderState::NewState};
   HeaderState nextState{HeaderState::NewState};
   char currChar{};
   int width{};
   int height{};
-  std::string width_str{};
-  std::string height_str{};
   bool width_done{};
   bool height_done{};
   bool after_magic_number{};
@@ -99,7 +98,8 @@ std::pair<int, int> parse_header(std::istream &in) {
       in.get(currChar);
 
       if (!WhiteSpaceDigits.at(static_cast<char>(currChar))) {
-        throw std::runtime_error("last value of header must be a whitespace");
+        throw ParseError("last value of header must be a whitespace",
+                         ParseErrorDescription::IncorrectLastSpace);
       }
       continue_loop = false;
       break;
@@ -107,7 +107,8 @@ std::pair<int, int> parse_header(std::istream &in) {
     switch (currState) {
     case HeaderState::NewState: {
       if (!in.get(currChar))
-        throw std::runtime_error("header had not the right format");
+        throw ParseError("header had not the right format",
+                         ParseErrorDescription::Truncated);
 
       if (WhiteSpaceDigits.at(static_cast<std::uint8_t>(currChar))) {
         nextState = HeaderState::WhiteSpace;
@@ -124,20 +125,23 @@ std::pair<int, int> parse_header(std::istream &in) {
     }
     case HeaderState::Characters: {
       if (after_magic_number) {
-        throw std::runtime_error("header formar is not correct");
+        throw ParseError("header formar is not correct",
+                         ParseErrorDescription::WrongPlacedCharacter);
       }
 
       if (currChar != 'P') {
-        throw std::runtime_error("header has not the right format, a copmment "
-                                 "was not prepended with #");
+        throw ParseError("header has not the right format, a copmment "
+                         "was not prepended with #",
+                         ParseErrorDescription::BadMagicNumber);
       }
       int next{in.peek()};
       if (next == std::char_traits<char>::eof()) {
-        throw std::runtime_error(
-            "file is truncated or file format is not correct");
+        throw ParseError("file is truncated or file format is not correct",
+                         ParseErrorDescription::Truncated);
       }
       if (static_cast<char>(next) != '6') {
-        throw std::runtime_error("magic number was ill-formed");
+        throw ParseError("magic number was ill-formed",
+                         ParseErrorDescription::BadMagicNumber);
       }
       in.get(currChar);
       nextState = HeaderState::NewState;
@@ -148,37 +152,41 @@ std::pair<int, int> parse_header(std::istream &in) {
     case HeaderState::Numeric: {
       if (after_magic_number) {
         if (!width_done) {
-          width_str += currChar;
+          width = width * 10 + (currChar - '0');
         } else {
-          height_str += currChar;
+          height = height * 10 + (currChar - '0');
         }
         int next{in.peek()};
         char next_char{static_cast<char>(next)};
         if (next == std::char_traits<char>::eof()) {
-          throw std::runtime_error(
-              "file is truncated or file format is not correct");
+          throw ParseError("file is truncated or file format is not correct",
+                           ParseErrorDescription::Truncated);
         }
 
         while (NumericDigits.at(static_cast<std::uint8_t>(next_char))) {
           in.get(currChar);
           if (!width_done) {
-            width_str += currChar;
+            if (width > MAX_DIMENSION)
+              throw ParseError("width is larger than max value",
+                               ParseErrorDescription::NotAllowedDimension);
+            width = width * 10 + (currChar - '0');
           } else {
-            height_str += currChar;
+            if (height > MAX_DIMENSION)
+              throw ParseError("width is larger than max value",
+                               ParseErrorDescription::NotAllowedDimension);
+            height = height * 10 + (currChar - '0');
           }
           next = in.peek();
           next_char = static_cast<char>(next);
           if (next == std::char_traits<char>::eof()) {
-            throw std::runtime_error(
-                "file is truncated or file format is not correct");
+            throw ParseError("file is truncated or file format is not correct",
+                             ParseErrorDescription::Truncated);
           }
         }
 
         if (!width_done) {
-          width = std::stoi(width_str);
           width_done = true;
         } else {
-          height = std::stoi(height_str);
           height_done = true;
         }
 
@@ -191,27 +199,33 @@ std::pair<int, int> parse_header(std::istream &in) {
         break;
       } else if (after_dimensions) {
         if (currChar != '2') {
-          throw std::runtime_error("max value was ill-formed");
+          throw ParseError("max value was ill-formed",
+                           ParseErrorDescription::IncorrectLastValue);
         }
 
         if (!in.get(currChar))
-          throw std::runtime_error("header had not the right format");
+          throw ParseError("header had not the right format",
+                           ParseErrorDescription::Truncated);
 
         if (currChar != '5') {
-          throw std::runtime_error("max value was ill-formed");
+          throw ParseError("max value was ill-formed",
+                           ParseErrorDescription::IncorrectLastValue);
         }
 
         if (!in.get(currChar))
-          throw std::runtime_error("header had not the right format");
+          throw ParseError("header had not the right format",
+                           ParseErrorDescription::Truncated);
 
         if (currChar != '5') {
-          throw std::runtime_error("max value was ill-formed");
+          throw ParseError("max value was ill-formed",
+                           ParseErrorDescription::IncorrectLastValue);
         }
 
         header_last_value = true;
       } else {
-        throw std::runtime_error("header was ill-formed numbers should only be "
-                                 "included in width, height or max value");
+        throw ParseError("header was ill-formed numbers should only be "
+                         "included in width, height or max value",
+                         ParseErrorDescription::WrongPlacedNumber);
       }
 
       nextState = HeaderState::NewState;
@@ -221,16 +235,16 @@ std::pair<int, int> parse_header(std::istream &in) {
       int next{in.peek()};
       char next_char{static_cast<char>(next)};
       if (next == std::char_traits<char>::eof()) {
-        throw std::runtime_error(
-            "file is truncated or file format is not correct");
+        throw ParseError("file is truncated or file format is not correct",
+                         ParseErrorDescription::Truncated);
       }
 
       while (!CommentEnding.at(static_cast<std::uint8_t>(next_char))) {
         in.get(currChar);
         next = in.peek();
         if (next == std::char_traits<char>::eof()) {
-          throw std::runtime_error(
-              "file is truncated or file format is not correct");
+          throw ParseError("file is truncated or file format is not correct",
+                           ParseErrorDescription::Truncated);
         }
 
         next_char = static_cast<char>(next);
@@ -243,8 +257,8 @@ std::pair<int, int> parse_header(std::istream &in) {
       int next{in.peek()};
       char next_char{static_cast<char>(next)};
       if (next == std::char_traits<char>::eof()) {
-        throw std::runtime_error(
-            "file is truncated or file format is not correct");
+        throw ParseError("file is truncated or file format is not correct",
+                         ParseErrorDescription::Truncated);
       }
 
       while (WhiteSpaceDigits.at(static_cast<std::uint8_t>(next_char))) {
@@ -252,15 +266,16 @@ std::pair<int, int> parse_header(std::istream &in) {
         next = in.peek();
         next_char = static_cast<char>(next);
         if (next == std::char_traits<char>::eof()) {
-          throw std::runtime_error(
-              "file is truncated or file format is not correct");
+          throw ParseError("file is truncated or file format is not correct",
+                           ParseErrorDescription::Truncated);
         }
       }
       nextState = HeaderState::NewState;
       break;
     }
     case HeaderState::Null: {
-      throw std::runtime_error("character was not recognize header ill-formed");
+      throw ParseError("character was not recognize header ill-formed",
+                       ParseErrorDescription::UnknownCharacter);
     }
     }
     currState = nextState;
