@@ -4,6 +4,7 @@
 #include "gtest/gtest.h"
 #include <cstddef>
 #include <sstream>
+#include <string>
 
 bool compare_surfaces(Surface<color::RGB8> &pixels1,
                       Surface<color::RGB8> &pixels2) {
@@ -65,5 +66,160 @@ TEST(PpmTests, BrokenMagicNumber) {
   } catch (const ppm::ParseError &e) {
     // Arrange
     EXPECT_EQ(e.description(), ppm::ParseErrorDescription::BadMagicNumber);
+  }
+}
+
+TEST(PpmTests, BrokenMagicNumberWrongLetter) {
+  // Arrange
+  std::string test_header{"A5"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::BadMagicNumber);
+  }
+}
+
+TEST(PpmTests, P6AloneTruncatedFile) {
+  // Arrange
+  std::string test_header{"P6"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
+  }
+}
+TEST(PpmTests, TruncatedDimension) {
+  // Arrange
+  std::string test_header{"P6 13"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
+  }
+}
+
+TEST(PpmTests, MaxValueTruncated) {
+  // Arrange
+  std::string test_header1{"P6 13 2"};
+  std::stringstream test_stream1(test_header1);
+  std::string test_header2{"P6 13 2"};
+  std::stringstream test_stream2(test_header2);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream1);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
+  }
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream2);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
+  }
+}
+
+TEST(PpmTests, DimensionsZero) {
+  // Arrange
+  std::string test_header{"P6 13 0 0"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::NotAllowedDimension);
+  }
+}
+
+TEST(PpmTests, DimensionsOverMaxValue) {
+  // Arrange
+  std::string test_header{"P6 66000 66000 255"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::NotAllowedDimension);
+  }
+}
+
+TEST(PpmTests, WrongMaxValue) {
+  // Arrange
+  std::string test_header1{"P6 10 10 254"};
+  std::stringstream test_stream1(test_header1);
+  std::string test_header2{"P6 10 10 2555"};
+  std::stringstream test_stream2(test_header2);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream1);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::IncorrectLastValue);
+  }
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream2);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::IncorrectLastSpace);
+  }
+}
+
+TEST(PpmTests, UnknownCharacter) {
+  // Arrange
+  std::string test_header{"P6 &*"};
+  std::stringstream test_stream(test_header);
+
+  // Act
+  try {
+    ppm::from_image_to_pixels(test_stream);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::UnknownCharacter);
+  }
+}
+
+TEST(PpmTests, PixelDataCutShort) {
+  // Arrange
+  Surface<color::RGB8> surface{13, 17};
+  color::RGB8 gold_rgb{212, 175, 55, 200};
+  color::RGB8 test_rgb{32, 10, 35, 200};
+  std::stringstream stream{};
+  surface.fill(gold_rgb);
+  surface.set(test_rgb, 0, 0);
+
+  // Act
+  ppm::from_pixels_to_image(surface, stream);
+  std::string temp_str{stream.str()};
+  temp_str.pop_back();
+  std::stringstream cut_short_stream(temp_str);
+
+  // Assert
+  try {
+    Surface<color::RGB8> surface_res{
+        ppm::from_image_to_pixels(cut_short_stream)};
+  } catch (const ppm::ParseError &e) {
+    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::TruncatedPixelRow);
   }
 }

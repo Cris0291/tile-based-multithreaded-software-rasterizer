@@ -48,6 +48,7 @@ std::pair<int, int> parse_header(std::istream &in);
 enum class ParseErrorDescription {
   Null,
   Truncated,
+  TruncatedPixelRow,
   BadMagicNumber,
   NotAllowedDimension,
   IncorrectLastValue,

@@ -54,8 +54,8 @@ Surface<color::RGB8> from_image_to_pixels(std::istream &in) {
     std::streamsize bytes_read{in.gcount()};
 
     if (bytes_read != total_row_size)
-      throw std::runtime_error(
-          "file is truncated and could not read the whole data");
+      throw ParseError("file is truncated and could not read the whole data",
+                       ParseErrorDescription::TruncatedPixelRow);
 
     process_bytes(buffer, pixels, n);
     n++;
@@ -156,6 +156,7 @@ std::pair<int, int> parse_header(std::istream &in) {
         } else {
           height = height * 10 + (currChar - '0');
         }
+
         int next{in.peek()};
         char next_char{static_cast<char>(next)};
         if (next == std::char_traits<char>::eof()) {
@@ -166,14 +167,8 @@ std::pair<int, int> parse_header(std::istream &in) {
         while (NumericDigits.at(static_cast<std::uint8_t>(next_char))) {
           in.get(currChar);
           if (!width_done) {
-            if (width > MAX_DIMENSION)
-              throw ParseError("width is larger than max value",
-                               ParseErrorDescription::NotAllowedDimension);
             width = width * 10 + (currChar - '0');
           } else {
-            if (height > MAX_DIMENSION)
-              throw ParseError("width is larger than max value",
-                               ParseErrorDescription::NotAllowedDimension);
             height = height * 10 + (currChar - '0');
           }
           next = in.peek();
@@ -185,8 +180,16 @@ std::pair<int, int> parse_header(std::istream &in) {
         }
 
         if (!width_done) {
+          if (width > MAX_DIMENSION || width == 0)
+            throw ParseError("width is larger than max value or it is zero",
+                             ParseErrorDescription::NotAllowedDimension);
+
           width_done = true;
         } else {
+          if (height > MAX_DIMENSION || height == 0)
+            throw ParseError("height larger than max value or it is zero",
+                             ParseErrorDescription::NotAllowedDimension);
+
           height_done = true;
         }
 
