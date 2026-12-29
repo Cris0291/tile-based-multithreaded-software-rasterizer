@@ -24,7 +24,7 @@ bool compare_surfaces(Surface<color::RGB8> &pixels1,
   color::RGB8 *data2{pixels2.data()};
 
   for (int i{}; i < height1; i++) {
-    for (int j; j < width1; j++) {
+    for (int j{}; j < width1; j++) {
       color::RGB8 &pixel1{data1[i * width_padded1 + j]};
       color::RGB8 &pixel2{data2[i * width_padded2 + j]};
       if (pixel1.r != pixel2.r || pixel1.g != pixel2.g ||
@@ -35,6 +35,19 @@ bool compare_surfaces(Surface<color::RGB8> &pixels1,
   }
 
   return true;
+}
+
+bool expect_ppm_error(std::istream &in, ppm::ParseErrorDescription kind) {
+  bool caught{};
+  try {
+    ppm::from_image_to_pixels(in);
+  } catch (const ppm::ParseError &e) {
+    // Arrange
+    EXPECT_EQ(e.description(), kind);
+    caught = true;
+  }
+
+  return caught;
 }
 
 TEST(PpmTests, RoundTrip) {
@@ -61,12 +74,9 @@ TEST(PpmTests, BrokenMagicNumber) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::BadMagicNumber);
-  }
+  bool caught =
+      expect_ppm_error(test_stream, ppm::ParseErrorDescription::BadMagicNumber);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, BrokenMagicNumberWrongLetter) {
@@ -75,12 +85,9 @@ TEST(PpmTests, BrokenMagicNumberWrongLetter) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::BadMagicNumber);
-  }
+  bool caught =
+      expect_ppm_error(test_stream, ppm::ParseErrorDescription::BadMagicNumber);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, P6AloneTruncatedFile) {
@@ -89,12 +96,9 @@ TEST(PpmTests, P6AloneTruncatedFile) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
-  }
+  bool caught =
+      expect_ppm_error(test_stream, ppm::ParseErrorDescription::Truncated);
+  EXPECT_TRUE(caught);
 }
 TEST(PpmTests, TruncatedDimension) {
   // Arrange
@@ -102,12 +106,9 @@ TEST(PpmTests, TruncatedDimension) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
-  }
+  bool caught =
+      expect_ppm_error(test_stream, ppm::ParseErrorDescription::Truncated);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, MaxValueTruncated) {
@@ -124,14 +125,13 @@ TEST(PpmTests, MaxValueTruncated) {
     // Arrange
     EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
   }
+  bool caught1 =
+      expect_ppm_error(test_stream1, ppm::ParseErrorDescription::Truncated);
+  bool caught2 =
+      expect_ppm_error(test_stream2, ppm::ParseErrorDescription::Truncated);
 
-  // Act
-  try {
-    ppm::from_image_to_pixels(test_stream2);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::Truncated);
-  }
+  EXPECT_TRUE(caught1);
+  EXPECT_TRUE(caught2);
 }
 
 TEST(PpmTests, DimensionsZero) {
@@ -140,12 +140,9 @@ TEST(PpmTests, DimensionsZero) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::NotAllowedDimension);
-  }
+  bool caught = expect_ppm_error(
+      test_stream, ppm::ParseErrorDescription::NotAllowedDimension);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, DimensionsOverMaxValue) {
@@ -154,12 +151,9 @@ TEST(PpmTests, DimensionsOverMaxValue) {
   std::stringstream test_stream(test_header);
 
   // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::NotAllowedDimension);
-  }
+  bool caught = expect_ppm_error(
+      test_stream, ppm::ParseErrorDescription::NotAllowedDimension);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, WrongMaxValue) {
@@ -169,21 +163,13 @@ TEST(PpmTests, WrongMaxValue) {
   std::string test_header2{"P6 10 10 2555"};
   std::stringstream test_stream2(test_header2);
 
-  // Act
-  try {
-    ppm::from_image_to_pixels(test_stream1);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::IncorrectLastValue);
-  }
+  bool caught1 = expect_ppm_error(
+      test_stream1, ppm::ParseErrorDescription::IncorrectLastValue);
+  bool caught2 = expect_ppm_error(
+      test_stream2, ppm::ParseErrorDescription::IncorrectLastSpace);
 
-  // Act
-  try {
-    ppm::from_image_to_pixels(test_stream2);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::IncorrectLastSpace);
-  }
+  EXPECT_TRUE(caught1);
+  EXPECT_TRUE(caught2);
 }
 
 TEST(PpmTests, UnknownCharacter) {
@@ -191,13 +177,9 @@ TEST(PpmTests, UnknownCharacter) {
   std::string test_header{"P6 &*"};
   std::stringstream test_stream(test_header);
 
-  // Act
-  try {
-    ppm::from_image_to_pixels(test_stream);
-  } catch (const ppm::ParseError &e) {
-    // Arrange
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::UnknownCharacter);
-  }
+  bool caught = expect_ppm_error(test_stream,
+                                 ppm::ParseErrorDescription::UnknownCharacter);
+  EXPECT_TRUE(caught);
 }
 
 TEST(PpmTests, PixelDataCutShort) {
@@ -212,14 +194,17 @@ TEST(PpmTests, PixelDataCutShort) {
   // Act
   ppm::from_pixels_to_image(surface, stream);
   std::string temp_str{stream.str()};
+  std::cerr << "str size : " << temp_str.size() << "\n";
+  temp_str.pop_back();
+  temp_str.pop_back();
+  temp_str.pop_back();
+  temp_str.pop_back();
+  temp_str.pop_back();
   temp_str.pop_back();
   std::stringstream cut_short_stream(temp_str);
 
   // Assert
-  try {
-    Surface<color::RGB8> surface_res{
-        ppm::from_image_to_pixels(cut_short_stream)};
-  } catch (const ppm::ParseError &e) {
-    EXPECT_EQ(e.description(), ppm::ParseErrorDescription::TruncatedPixelRow);
-  }
+  bool caught = expect_ppm_error(cut_short_stream,
+                                 ppm::ParseErrorDescription::TruncatedPixelRow);
+  EXPECT_TRUE(caught);
 }

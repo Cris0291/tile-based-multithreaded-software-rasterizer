@@ -3,7 +3,6 @@
 #include "rasterizer/core/surface.hpp"
 #include <ios>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 
 namespace ppm {
@@ -12,7 +11,7 @@ void from_pixels_to_image(const Surface<color::RGB8> &pixels,
                           std::ostream &out) {
   std::size_t height{pixels.get_height()};
   std::size_t width{pixels.get_width()};
-  std::vector<std::uint8_t> buffer(width * 3);
+  std::vector<std::uint8_t> buffer;
 
   // write header
   out << "P6" << "\n";
@@ -21,6 +20,7 @@ void from_pixels_to_image(const Surface<color::RGB8> &pixels,
 
   // write bytes
   for (int i{}; i < height; i++) {
+    std::cerr << " i : " << i << "height : " << height << "\n";
     const color::RGB8 *row_rgb8{pixels.get_row(i)};
     for (int j{}; j < width; j++) {
       buffer.push_back(row_rgb8[j].r);
@@ -36,11 +36,6 @@ Surface<color::RGB8> from_image_to_pixels(std::istream &in) {
   std::size_t MAX_DIMENSION{65536};
   auto [width, height]{parse_header(in)};
 
-  if (height <= 0 || width <= 0 || height > MAX_DIMENSION ||
-      width > MAX_DIMENSION) {
-    throw std::runtime_error("dimensions are not valid");
-  }
-
   int total_row_size{width * 3};
   std::vector<std::byte> buffer(total_row_size);
   Surface<color::RGB8> pixels{static_cast<std::size_t>(height),
@@ -52,6 +47,8 @@ Surface<color::RGB8> from_image_to_pixels(std::istream &in) {
   while (n < height) {
     in.read(reinterpret_cast<char *>(buffer.data()), total_row_size);
     std::streamsize bytes_read{in.gcount()};
+    std::cerr << "bytes read : " << bytes_read
+              << "total_row_size : " << total_row_size << "\n";
 
     if (bytes_read != total_row_size)
       throw ParseError("file is truncated and could not read the whole data",
@@ -59,6 +56,7 @@ Surface<color::RGB8> from_image_to_pixels(std::istream &in) {
 
     process_bytes(buffer, pixels, n);
     n++;
+    std::cerr << "n : " << n << "height : " << height << "\n";
   }
 
   return pixels;
