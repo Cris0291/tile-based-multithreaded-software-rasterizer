@@ -21,3 +21,4 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 
 add_subdirectory(libs/core)
+add_subdirectory(apps/gradient)
